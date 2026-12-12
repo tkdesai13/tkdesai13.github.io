@@ -162,6 +162,63 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; padding: .
 .day-curve figcaption { margin: .9rem 0 0 3.4rem; }
 @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .day-curve svg { animation: none; } }
+
+/* Duck curve: Dutch demand, wind, solar and net load for one day */
+.duck { --solar: #d99a1e; --wind: #2f8f83; margin: 1rem 0 1rem; padding: 1.4rem 1.5rem 1.2rem 1rem; background: var(--paper-2); border-radius: 10px; }
+:root[data-theme="dark"] .duck { --solar: #e8b54a; --wind: #5cc0b2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .duck { --solar: #e8b54a; --wind: #5cc0b2; } }
+.duck .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; margin: 0 0 .3rem 3.4rem; }
+.duck .panel-title { font-family: var(--sans); font-size: .82rem; font-weight: 500; color: var(--ink); margin: 0; }
+.duck .unit { color: var(--muted); font-weight: 400; }
+.duck .dk-day { display: inline-flex; align-items: center; gap: .4rem; font-family: var(--sans); font-size: .76rem; color: var(--muted); }
+.duck select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; padding: .18rem .5rem; }
+.duck .dk-keys { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: 0 0 .5rem 3.4rem; font-family: var(--sans); font-size: .74rem; color: var(--muted); }
+.duck .key::before { content: ""; display: inline-block; width: .9rem; height: .6rem; border-radius: 2px; vertical-align: 0; margin-right: .35rem; }
+.duck .key.wind::before { background: color-mix(in srgb, var(--wind) 45%, transparent); }
+.duck .key.solar::before { background: color-mix(in srgb, var(--solar) 55%, transparent); }
+.duck .key.load::before { height: 0; border-top: 1.5px solid var(--muted); border-radius: 0; vertical-align: .2rem; }
+.duck .key.net::before { height: 0; border-top: 2.5px solid var(--ink); border-radius: 0; vertical-align: .2rem; }
+.duck .key.bat::before { height: 0; border-top: 2px dashed var(--supply); border-radius: 0; vertical-align: .2rem; }
+.duck.no-bat .key.bat { display: none; }
+.duck .plots { position: relative; border-radius: 4px; }
+.duck .plots:focus-visible { outline-offset: 6px; }
+.duck .plot { display: grid; grid-template-columns: 3.4rem 1fr; }
+.duck .yaxis { position: relative; font-family: var(--sans); font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.duck .yaxis span { position: absolute; right: .55rem; transform: translateY(-50%); white-space: nowrap; }
+.duck svg { display: block; width: 100%; height: 16rem; overflow: visible; }
+.duck svg path { transition: d .5s ease; }
+.duck .gl { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.duck .zero { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.duck .a-wind { fill: color-mix(in srgb, var(--wind) 30%, transparent); }
+.duck .a-solar { fill: color-mix(in srgb, var(--solar) 40%, transparent); }
+.duck .a-chg { fill: color-mix(in srgb, var(--return) 35%, transparent); }
+.duck .a-dis { fill: color-mix(in srgb, var(--supply) 30%, transparent); }
+.duck .l-load { fill: none; stroke: var(--muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.duck .l-net { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.duck .l-bat { fill: none; stroke: var(--supply); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.duck .crosshair { position: absolute; width: 0; border-left: 1px dashed var(--muted); pointer-events: none; }
+.duck .readout { position: absolute; z-index: 2; pointer-events: none; white-space: nowrap; font-family: var(--sans); font-size: .74rem; line-height: 1.5; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: .4rem .6rem; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.duck .readout b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.duck .readout .sw { display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-right: .4rem; }
+.duck .readout .sw.solar { background: var(--solar); }
+.duck .readout .sw.wind { background: var(--wind); }
+.duck .readout .sw.chg { background: var(--return); }
+.duck .readout .sw.dis { background: var(--supply); }
+.duck .readout .sw.idle { background: var(--rule); }
+.duck [hidden] { display: none !important; }
+.duck .axis { display: flex; justify-content: space-between; font-family: var(--sans); font-size: .7rem; color: var(--muted); margin: .45rem 0 0 3.4rem; font-variant-numeric: tabular-nums; }
+.duck .dk-controls { margin: .9rem 0 0 3.4rem; }
+.duck .size-switch { flex-wrap: wrap; }
+.duck figcaption { margin: .8rem 0 0 3.4rem; }
+.duck .dk-src { color: var(--muted); font-size: .9em; }
+@media (prefers-reduced-motion: reduce) { .duck svg path { transition: none; } }
+@media (max-width: 640px) {
+  .duck { padding: 1.1rem 1rem 1rem .5rem; }
+  .duck .plot { grid-template-columns: 2.9rem 1fr; }
+  .duck .chart-head, .duck .dk-keys, .duck .axis, .duck .dk-controls, .duck figcaption { margin-left: 2.9rem; }
+  .duck svg { height: 12rem; }
+}
+
 @media (max-width: 560px) {
   .day-curve { padding: 1.1rem 1rem 1rem .5rem; }
   .day-curve .plot { grid-template-columns: 2.9rem 1fr; }

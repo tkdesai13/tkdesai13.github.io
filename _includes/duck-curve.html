@@ -1,0 +1,154 @@
+<figure class="duck" aria-label="Duck curve for the Netherlands: electricity demand, solar and wind output, and the net load left for other plants and batteries, for one day.">
+<div class="chart-head">
+  <p class="panel-title">The Dutch duck curve <span class="unit">GW</span></p>
+  <label class="dk-day"><span class="lbl">Day</span><select aria-label="Day to show"></select></label>
+</div>
+<p class="dk-keys"><span class="key load">Demand</span><span class="key wind">Wind</span><span class="key solar">Solar</span><span class="key net">Net load</span><span class="key bat">With batteries</span></p>
+<div class="plots" tabindex="0" aria-label="Chart values: hover, or use the left and right arrow keys">
+<div class="plot"><div class="yaxis"></div><svg viewBox="0 0 960 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<g class="grid"></g>
+<path class="a-wind"/><path class="a-solar"/>
+<path class="a-chg"/><path class="a-dis"/>
+<path class="l-load"/><path class="l-net"/><path class="l-bat"/>
+</svg></div>
+<div class="crosshair" hidden></div><div class="readout" hidden></div>
+</div>
+<div class="axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+<div class="dk-controls">
+  <div class="size-switch" role="group" aria-label="Grid battery fleet"><span class="lbl">Batteries</span><button type="button" data-gw="0">None</button><button type="button" data-gw="1">1 GW</button><button type="button" data-gw="3">3 GW</button><button type="button" data-gw="6">6 GW</button></div>
+</div>
+<figcaption><span class="dk-story">Loading data…</span> <span class="dk-src">Demand, solar and wind: <a href="https://www.energy-charts.info/?l=en&amp;c=NL">Energy-Charts</a> (Fraunhofer ISE, CC BY 4.0), updated daily. Net load is demand minus solar and wind. The batteries are a sketch, not measured: a fleet with two hours of storage that charges in the lowest quarter-hours and discharges into the highest, with 90% round-trip efficiency.</span></figcaption>
+<script>
+(function () {
+  var fig = document.currentScript.closest('figure');
+  var sel = fig.querySelector('select'), svg = fig.querySelector('svg'), plots = fig.querySelector('.plots');
+  var cross = fig.querySelector('.crosshair'), box = fig.querySelector('.readout'), yax = fig.querySelector('.yaxis');
+  var story = fig.querySelector('.dk-story');
+  var buttons = [].slice.call(fig.querySelectorAll('.size-switch button'));
+  var W = 960, H = 300, DT = 0.25, ETA = Math.sqrt(0.9);
+  var data, day, gw = 3, bat, idx = -1, y0, y1;
+  function $(c) { return svg.querySelector('.' + c); }
+  function X(m) { return (m + 7.5) / 1440 * W; }
+  function Y(v) { return H - (v - y0) / (y1 - y0) * H; }
+  function line(t, v) { return t.map(function (m, i) { return (i ? 'L' : 'M') + X(m).toFixed(1) + ',' + Y(v[i]).toFixed(1); }).join(''); }
+  function band(t, lo, hi) { return line(t, hi) + line(t.slice().reverse(), lo.slice().reverse()).replace('M', 'L') + 'Z'; }
+  function hhmm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+  function f1(v) { return v.toFixed(1).replace('-', '−'); }
+
+  // Fleet of P GW with 2 h of storage: charge below level L, discharge above level H,
+  // with L and H set so the fleet would just fill and just empty over the day.
+  function dispatch(net, P) {
+    var n = net.length, b = net.map(function () { return 0; });
+    if (!P) return b;
+    var lo = Math.min.apply(null, net) - P, hi = Math.max.apply(null, net) + P, E = 2 * P;
+    function run(L, Hh, out) {  // simulate from empty at midnight; returns [charged, final state of charge]
+      var soc = 0, chg = 0;
+      for (var i = 0; i < n; i++) {
+        var v = net[i], x = 0;
+        if (v < L) { x = Math.min(P, L - v, (E - soc) / DT / ETA); soc += x * DT * ETA; chg += x * DT * ETA; }
+        else if (v > Hh) { x = -Math.min(P, v - Hh, soc * ETA / DT); soc += x * DT / ETA; }
+        if (out) out[i] = x;
+      }
+      return [chg, soc];
+    }
+    // Lowest charge level that still fills the fleet, then the highest discharge level that empties it
+    var a = lo, c = hi;
+    for (var k = 0; k < 40; k++) { var m = (a + c) / 2; if (run(m, Infinity)[0] < E * 0.999) a = m; else c = m; }
+    var L = c;
+    a = L; c = hi;
+    for (k = 0; k < 40; k++) { m = (a + c) / 2; if (run(L, m)[1] > E * 0.01) c = m; else a = m; }
+    run(L, a, b);
+    return b;
+  }
+
+  function draw() {
+    var t = day.t, net = day.load.map(function (l, i) { return l - day.solar[i] - day.wind[i]; });
+    var lw = day.load.map(function (l, i) { return l - day.wind[i]; });
+    var b = dispatch(net, gw), nb = net.map(function (v, i) { return v + b[i]; });
+    day.net = net; day.nb = nb; day.b = b;
+    $('a-wind').setAttribute('d', band(t, lw, day.load));
+    $('a-solar').setAttribute('d', band(t, net, lw));
+    $('a-chg').setAttribute('d', band(t, net, net.map(function (v, i) { return b[i] > 0 ? nb[i] : v; })));
+    $('a-dis').setAttribute('d', band(t, net.map(function (v, i) { return b[i] < 0 ? nb[i] : v; }), net));
+    $('l-load').setAttribute('d', line(t, day.load));
+    $('l-net').setAttribute('d', line(t, net));
+    $('l-bat').setAttribute('d', gw ? line(t, nb) : '');
+    fig.classList.toggle('no-bat', !gw);
+    // Story: the belly and the evening ramp after it
+    var iMin = 0; net.forEach(function (v, i) { if (v < net[iMin]) iMin = i; });
+    var iMax = iMin; for (var i = iMin; i < net.length; i++) if (net[i] > net[iMax]) iMax = i;
+    var sMax = 0; day.solar.forEach(function (v, i) { if (v > day.solar[sMax]) sMax = i; });
+    var ramp = net[iMax] - net[iMin];
+    var jMin = 0; nb.forEach(function (v, i) { if (v < nb[jMin]) jMin = i; });
+    var jMax = jMin; for (i = jMin; i < nb.length; i++) if (nb[i] > nb[jMax]) jMax = i;
+    var txt = 'On ' + new Date(day.date + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) +
+      ', solar peaked at ' + f1(day.solar[sMax]) + ' GW around ' + hhmm(t[sMax]) + '. Net load bottomed at ' + f1(net[iMin]) + ' GW at ' + hhmm(t[iMin]) +
+      (net[iMin] < 0 ? ', below zero, so the Netherlands had more solar and wind than demand and exported the surplus' : '') +
+      ', then climbed ' + f1(ramp) + ' GW to ' + hhmm(t[iMax]) + '.';
+    if (gw) txt += ' A ' + gw + ' GW / ' + 2 * gw + ' GWh battery fleet would cut that climb to ' + f1(nb[jMax] - nb[jMin]) + ' GW.';
+    story.textContent = txt;
+    if (idx >= 0) show(idx);
+  }
+
+  function setDay(k) { day = data.days[k]; draw(); }
+  function setGw(g) {
+    gw = +g;
+    buttons.forEach(function (x) { x.setAttribute('aria-pressed', String(+x.getAttribute('data-gw') === gw)); });
+    if (day) draw();
+  }
+
+  function show(i) {
+    idx = i = Math.max(0, Math.min(day.t.length - 1, i));
+    var r = svg.getBoundingClientRect(), pr = plots.getBoundingClientRect();
+    var x = r.left - pr.left + X(day.t[i]) / W * r.width;
+    cross.style.left = x + 'px'; cross.style.top = (r.top - pr.top) + 'px'; cross.style.height = r.height + 'px';
+    var bi = day.b[i], act = '';
+    if (gw) act = '<br>' + (bi > 0.005 ? '<span class="sw chg"></span>Batteries charge ' + f1(bi) + ' GW' : bi < -0.005 ? '<span class="sw dis"></span>Batteries discharge ' + f1(-bi) + ' GW' : '<span class="sw idle"></span>Batteries idle');
+    box.innerHTML = '<b>' + hhmm(day.t[i]) + '–' + hhmm(day.t[i] + 15) + '</b><br>Demand ' + f1(day.load[i]) + ' GW<br><span class="sw solar"></span>Solar ' + f1(day.solar[i]) +
+      ' GW<br><span class="sw wind"></span>Wind ' + f1(day.wind[i]) + ' GW<br><b>Net load ' + f1(day.net[i]) + ' GW</b>' + act +
+      (day.price[i] != null ? '<br>Day-ahead ' + f1(day.price[i]) + ' €/MWh' : '');
+    cross.hidden = false; box.hidden = false;
+    var bw = box.offsetWidth, left = x + 12;
+    if (left + bw > pr.width) left = x - bw - 12;
+    box.style.left = Math.max(0, left) + 'px'; box.style.top = (r.top - pr.top + 6) + 'px';
+  }
+  function hide() { cross.hidden = true; box.hidden = true; }
+  function at(e) { var r = svg.getBoundingClientRect(), f = (e.clientX - r.left) / r.width; if (f < 0 || f >= 1) return -1; var m = f * 1440, k = 0; day.t.forEach(function (t, j) { if (Math.abs(t + 7.5 - m) < Math.abs(day.t[k] + 7.5 - m)) k = j; }); return k; }
+
+  fetch('{{ "/assets/data/duck-nl.json" | relative_url }}').then(function (r) { return r.json(); }).then(function (d) {
+    data = d;
+    // One y scale for every day, so days can be compared
+    var lo = 0, hi = 0;
+    d.days.forEach(function (x) { x.load.forEach(function (l, i) { hi = Math.max(hi, l); lo = Math.min(lo, l - x.solar[i] - x.wind[i]); }); });
+    y0 = Math.floor(lo / 5) * 5; y1 = Math.ceil(hi / 5) * 5;
+    var g = '', ax = '';
+    for (var v = y0; v <= y1; v += 5) {
+      g += '<line class="' + (v ? 'gl' : 'zero') + '" x1="0" x2="' + W + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/>';
+      ax += '<span style="top:' + (Y(v) / H * 100).toFixed(1) + '%">' + String(v).replace('-', '−') + '</span>';
+    }
+    svg.querySelector('.grid').innerHTML = g; yax.innerHTML = ax;
+    // Default to the sunniest day of the last year: the duck is plainest there
+    var best = 0;
+    d.days.forEach(function (x, k) {
+      var o = document.createElement('option'); o.value = k; o.textContent = x.label; sel.appendChild(o);
+      if (Math.max.apply(null, x.solar) > Math.max.apply(null, d.days[best].solar)) best = k;
+    });
+    sel.value = best; setDay(best);
+  }).catch(function () { story.textContent = 'The data could not be loaded.'; });
+
+  sel.addEventListener('change', function () { setDay(+sel.value); });
+  buttons.forEach(function (x) { x.addEventListener('click', function () { setGw(x.getAttribute('data-gw')); }); });
+  plots.addEventListener('pointermove', function (e) { if (!day) return; var i = at(e); if (i < 0) hide(); else show(i); });
+  plots.addEventListener('pointerleave', hide);
+  plots.addEventListener('focus', function () { if (day) show(idx < 0 ? 52 : idx); });
+  plots.addEventListener('blur', hide);
+  plots.addEventListener('keydown', function (e) {
+    if (!day) return;
+    if (e.key === 'ArrowRight') { show(idx + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { show(idx - 1); e.preventDefault(); }
+    else if (e.key === 'Escape') hide();
+  });
+  setGw(gw);
+})();
+</script>
+</figure>

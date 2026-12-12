@@ -36,6 +36,8 @@ title: About
 
 {% include day-curve.html %}
 
+{% include duck-curve.html %}
+
 <h2>Interests</h2>
 <ul class="interests">
   <li><span class="tile">{{ site.data.icons.forecast }}</span><span>Time-series forecasting of energy demand and battery behaviour</span></li>
