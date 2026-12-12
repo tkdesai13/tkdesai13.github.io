@@ -44,6 +44,9 @@ title: About
   <li><span class="tile">{{ site.data.icons.market }}</span><span>Battery bidding in day-ahead, intraday and balancing markets</span></li>
 </ul>
 
+<h2>Where I have lived</h2>
+{% include places.html %}
+
 <div class="section-head">
   <h2>Selected publications</h2>
   <a href="{{ '/resume/' | relative_url }}#publications">All publications</a>
